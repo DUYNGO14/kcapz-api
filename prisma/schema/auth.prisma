@@ -1,0 +1,71 @@
+enum AuthProvider {
+  GOOGLE   @map("google")
+  OIDC     @map("oidc")
+  FACEBOOK @map("facebook")
+  GITHUB   @map("github")
+  APPLE    @map("apple")
+
+  @@map("auth_provider")
+}
+
+enum AuditOutcome {
+  SUCCESS @map("success")
+  FAILURE @map("failure")
+
+  @@map("audit_outcome")
+}
+
+//Lịch sử thao tác
+model AuditLog {
+  id           String       @id @default(uuid()) @db.Uuid
+  actorUserId  String?      @map("actor_user_id") @db.Uuid
+  targetUserId String?      @map("target_user_id") @db.Uuid
+  action       String       @db.VarChar(120)
+  outcome      AuditOutcome
+  requestId    String?      @map("request_id") @db.VarChar(128)
+  metadata     Json?        @db.JsonB
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor  User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  target User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt], map: "audit_logs_actor_created_at_idx")
+  @@index([targetUserId, createdAt], map: "audit_logs_target_created_at_idx")
+  @@index([action, createdAt], map: "audit_logs_action_created_at_idx")
+  @@index([requestId], map: "audit_logs_request_id_idx")
+  @@map("audit_logs")
+}
+
+//Google OAuth, Social Login
+model AuthAccount {
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @map("user_id") @db.Uuid
+  provider          AuthProvider
+  providerAccountId String       @map("provider_account_id") @db.VarChar(255)
+  providerEmail     String?      @map("provider_email") @db.VarChar(320)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId], map: "auth_accounts_provider_account_id_key")
+  @@index([userId], map: "auth_accounts_user_id_idx")
+  @@map("auth_accounts")
+}
+
+//	Lịch sử đăng nhập
+model LoginAttempt {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  identifierHash String   @map("identifier_hash") @db.VarChar(64)
+  ipAddress      String?  @map("ip_address") @db.Inet
+  succeeded      Boolean  @default(false)
+  attemptedAt    DateTime @default(now()) @map("attempted_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([identifierHash, attemptedAt], map: "login_attempts_identifier_attempted_idx")
+  @@index([ipAddress, attemptedAt], map: "login_attempts_ip_attempted_idx")
+  @@index([userId, attemptedAt], map: "login_attempts_user_attempted_idx")
+  @@map("login_attempts")
+}

@@ -1,0 +1,50 @@
+enum UserStatus {
+  PENDING_EMAIL_VERIFICATION @map("pending_email_verification")
+  ACTIVE                     @map("active")
+  SUSPENDED                  @map("suspended")
+  BANNED                     @map("banned")
+  DELETED                    @map("deleted")
+
+  @@map("user_status")
+}
+
+// 	Thông tin người dùng
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique(map: "users_email_key") @db.VarChar(320)
+  displayName     String?    @map("display_name") @db.VarChar(120)
+  avatarUrl       String?    @map("avatar_url") @db.VarChar(255)
+  phoneNumber     String?    @map("phone_number") @db.VarChar(20)
+  status          UserStatus @default(PENDING_EMAIL_VERIFICATION)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  credential         UserCredential?
+  sessions           Session[]
+  verificationTokens VerificationToken[]
+  roles              UserRole[]
+  auditLogsAsActor   AuditLog[]          @relation("AuditActor")
+  auditLogsAsTarget  AuditLog[]          @relation("AuditTarget")
+  authAccounts       AuthAccount[]
+  loginAttempts      LoginAttempt[]
+
+  @@index([status, createdAt], map: "users_status_created_at_idx")
+  @@index([deletedAt, createdAt], map: "users_deleted_at_created_at_idx")
+  @@map("users")
+}
+
+// 	Thông tin mật khẩu
+model UserCredential {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @unique(map: "user_credentials_user_id_key") @map("user_id") @db.Uuid
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_credentials")
+}
